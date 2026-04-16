@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>小西天互动问答</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #111;
+    }
+
+    .app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #111;
+    }
+
+    /* 用 img 而不是 background，确保你的这张竖图完整显示、不被裁切 */
+    .panorama-wrap {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #111;
+    }
+
+    .panorama-img {
+      width: 100vh;
+      height: 100vw;
+      object-fit: contain;
+      object-position: center center;
+      display: block;
+      user-select: none;
+      -webkit-user-drag: none;
+      background: #111;
+      transform: rotate(-90deg);
+    }
+
+    .shade {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.30), rgba(0,0,0,0.08) 24%, rgba(0,0,0,0.08) 72%, rgba(0,0,0,0.26));
+    }
+
+    .top-title {
+      position: absolute;
+      left: 14px;
+      top: 14px;
+      z-index: 5;
+      color: #fff;
+      background: rgba(0,0,0,0.42);
+      backdrop-filter: blur(6px);
+      border-radius: 14px;
+      padding: 10px 14px;
+      line-height: 1.4;
+      max-width: 72vw;
+    }
+
+    .top-title .main {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .top-title .sub {
+      font-size: 12px;
+      opacity: 0.92;
+      margin-top: 2px;
+    }
+
+    .quiz-btn {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 10;
+      border: none;
+      border-radius: 999px;
+      padding: 14px 16px;
+      min-width: 64px;
+      background: linear-gradient(135deg, #ff9f43, #ff6b6b);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+      cursor: pointer;
+    }
+
+    .quiz-btn.done {
+      background: linear-gradient(135deg, #2ecc71, #27ae60);
+    }
+
+    .score {
+      position: absolute;
+      right: 14px;
+      bottom: 16px;
+      z-index: 8;
+      color: #fff;
+      background: rgba(0,0,0,0.42);
+      backdrop-filter: blur(6px);
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+    }
+
+    .plus-one {
+      position: absolute;
+      right: 24px;
+      bottom: 66px;
+      z-index: 12;
+      color: #2ecc71;
+      font-size: 28px;
+      font-weight: 800;
+      opacity: 0;
+      transform: translateY(0);
+      pointer-events: none;
+    }
+
+    .plus-one.show {
+      animation: floatUp 1s ease-out forwards;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 0; transform: translateY(8px) scale(0.9); }
+      20% { opacity: 1; }
+      100% { opacity: 0; transform: translateY(-36px) scale(1.06); }
+    }
+
+    .footer-tip {
+      position: absolute;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      z-index: 5;
+      color: rgba(255,255,255,0.88);
+      font-size: 12px;
+      background: rgba(0,0,0,0.28);
+      border-radius: 999px;
+      padding: 8px 12px;
+      white-space: nowrap;
+      max-width: calc(100vw - 150px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mask {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.50);
+      z-index: 20;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .mask.show { display: flex; }
+
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(255,255,255,0.97);
+      border-radius: 20px;
+      padding: 18px 16px 16px;
+      box-shadow: 0 18px 42px rgba(0,0,0,0.22);
+      position: relative;
+      animation: popIn 0.2s ease-out;
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.95); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .close-btn {
+      position: absolute;
+      right: 12px;
+      top: 12px;
+      border: none;
+      background: transparent;
+      color: #999;
+      font-size: 22px;
+      cursor: pointer;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #fff1e8;
+      color: #ff6b35;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .question {
+      font-size: 18px;
+      font-weight: 700;
+      color: #222;
+      line-height: 1.6;
+      margin-bottom: 14px;
+      padding-right: 22px;
+    }
+
+    .options {
+      display: grid;
+      gap: 10px;
+    }
+
+    .option {
+      border: 1.5px solid #e8e8e8;
+      border-radius: 14px;
+      padding: 14px 12px;
+      background: #fff;
+      text-align: left;
+      font-size: 15px;
+      line-height: 1.5;
+      color: #333;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .option:active {
+      transform: scale(0.99);
+    }
+
+    .option.selected {
+      border-color: #ff8a5b;
+      background: #fff6f1;
+    }
+
+    .option.correct {
+      border-color: #2ecc71;
+      background: #edfdf3;
+      color: #1f7a45;
+      font-weight: 700;
+    }
+
+    .option.wrong {
+      border-color: #e74c3c;
+      background: #fff1ef;
+      color: #b3392f;
+      font-weight: 700;
+    }
+
+    .result {
+      margin-top: 14px;
+      border-radius: 14px;
+      padding: 12px;
+      font-size: 15px;
+      line-height: 1.6;
+      display: none;
+    }
+
+    .result.show { display: block; }
+    .result.ok {
+      background: #edfdf3;
+      color: #1f7a45;
+      border: 1px solid #bfeccc;
+    }
+    .result.no {
+      background: #fff1ef;
+      color: #b3392f;
+      border: 1px solid #f3c1bb;
+    }
+
+    @media (max-width: 480px) {
+      .top-title .main { font-size: 16px; }
+      .question { font-size: 17px; }
+      .quiz-btn {
+        right: 12px;
+        padding: 12px 14px;
+        font-size: 14px;
+      }
+      .score {
+        right: 12px;
+        bottom: 14px;
+      }
+      .footer-tip {
+        bottom: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="panorama-wrap">
+      <img class="panorama-img" src="./panorama.jpg" alt="小西天大雄宝殿全景图" />
+    </div>
+    <div class="shade"></div>
+
+    <div class="top-title">
+      <div class="main">小西天互动问答</div>
+      <div class="sub">点击右侧按钮参与答题</div>
+    </div>
+
+    <button id="quizBtn" class="quiz-btn">答题</button>
+
+    <div id="scoreBox" class="score">当前积分：0</div>
+    <div id="plusOne" class="plus-one">+1</div>
+
+
+    <div id="mask" class="mask">
+      <div class="card">
+        <button id="closeBtn" class="close-btn" aria-label="关闭">×</button>
+        <div class="badge">单题挑战</div>
+        <div class="question">小西天大雄宝殿内的悬塑艺术主要以什么题材著称？</div>
+
+        <div class="options" id="options">
+          <button class="option" data-key="A">A. 佛教净土变相</button>
+          <button class="option" data-key="B">B. 道教神仙谱系</button>
+          <button class="option" data-key="C">C. 儒家七十二贤人</button>
+          <button class="option" data-key="D">D. 民间神话传说</button>
+        </div>
+
+        <div id="result" class="result"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const quizBtn = document.getElementById('quizBtn');
+    const mask = document.getElementById('mask');
+    const closeBtn = document.getElementById('closeBtn');
+    const optionsWrap = document.getElementById('options');
+    const resultBox = document.getElementById('result');
+    const scoreBox = document.getElementById('scoreBox');
+    const plusOne = document.getElementById('plusOne');
+
+    const CORRECT = 'A';
+    let answeredCorrectly = false;
+    let score = 0;
+
+    function openQuiz() {
+      mask.classList.add('show');
+    }
+
+    function closeQuiz() {
+      mask.classList.remove('show');
+    }
+
+    function updateScore() {
+      scoreBox.textContent = `当前积分：${score}`;
+    }
+
+    function playPlusOne() {
+      plusOne.classList.remove('show');
+      void plusOne.offsetWidth;
+      plusOne.classList.add('show');
+    }
+
+    function setResult(ok, text) {
+      resultBox.className = 'result show ' + (ok ? 'ok' : 'no');
+      resultBox.textContent = text;
+    }
+
+    quizBtn.addEventListener('click', openQuiz);
+    closeBtn.addEventListener('click', closeQuiz);
+    mask.addEventListener('click', (e) => {
+      if (e.target === mask) closeQuiz();
+    });
+
+    optionsWrap.addEventListener('click', (e) => {
+      const btn = e.target.closest('.option');
+      if (!btn) return;
+
+      const choice = btn.dataset.key;
+      const all = optionsWrap.querySelectorAll('.option');
+      all.forEach(item => item.classList.remove('selected'));
+      btn.classList.add('selected');
+
+      if (choice === CORRECT) {
+        btn.classList.add('correct');
+
+        if (!answeredCorrectly) {
+          answeredCorrectly = true;
+          score += 1;
+          updateScore();
+          playPlusOne();
+          quizBtn.textContent = '已完成';
+          quizBtn.classList.add('done');
+        }
+
+        all.forEach(item => item.disabled = true);
+        setResult(true, '回答正确，积分 +1');
+        setTimeout(() => {
+          closeQuiz();
+        }, 1000);
+      } else {
+        btn.classList.add('wrong');
+        const correctBtn = optionsWrap.querySelector('[data-key="' + CORRECT + '"]');
+        if (correctBtn) correctBtn.classList.add('correct');
+        all.forEach(item => item.disabled = true);
+        setResult(false, '回答错误，正确答案是 A. 佛教净土变相');
+      }
+    });
+
+    updateScore();
+  </script>
+</body>
+</html>
